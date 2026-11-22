@@ -4,16 +4,25 @@ import com.example.userservice.config.HibernateUtil;
 import com.example.userservice.entity.User;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
+import org.hibernate.SessionFactory;
 import java.util.List;
 
+
 public class UserDao {
+    private final SessionFactory sessionFactory;
+
+    public UserDao() {
+        this(HibernateUtil.getSessionFactory());
+    }
+
+    public UserDao(SessionFactory sessionFactory) {
+        this.sessionFactory = sessionFactory;
+    }
 
     public void create(User user) {
         Transaction transaction = null;
 
-        try (Session session = HibernateUtil
-                .getSessionFactory()
-                .openSession()) {
+        try (Session session = sessionFactory.openSession()) {
 
             transaction = session.beginTransaction();
 
@@ -36,18 +45,14 @@ public class UserDao {
     }
 
     public User findById(Long id) {
-        try (Session session = HibernateUtil
-                .getSessionFactory()
-                .openSession()) {
+        try (Session session = sessionFactory.openSession()) {
 
             return session.get(User.class, id);
         }
     }
 
     public List<User> findAll() {
-        try (Session session = HibernateUtil
-                .getSessionFactory()
-                .openSession()) {
+        try (Session session = sessionFactory.openSession()) {
 
             return session.createQuery(
                     "FROM User",
@@ -59,9 +64,7 @@ public class UserDao {
     public boolean update(Long id, String name, String email, Integer age) {
         Transaction transaction = null;
 
-        try (Session session = HibernateUtil
-                .getSessionFactory()
-                .openSession()) {
+        try (Session session = sessionFactory.openSession()) {
 
             transaction = session.beginTransaction();
 
@@ -96,9 +99,7 @@ public class UserDao {
     public boolean delete(Long id) {
         Transaction transaction = null;
 
-        try (Session session = HibernateUtil
-                .getSessionFactory()
-                .openSession()) {
+        try (Session session = sessionFactory.openSession()) {
 
             transaction = session.beginTransaction();
 

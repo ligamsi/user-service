@@ -8,6 +8,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.AfterEach;
 import com.example.userservice.entity.User;
+import com.example.userservice.exception.DuplicateEmailException;
+import org.hibernate.exception.ConstraintViolationException;
+import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -158,12 +161,8 @@ class UserServiceMockitoTest {
     }
 
     @Test
-    void createUser_shouldNotCallDao_whenDataIsInvalid() {
-        User user = new User(
-                "",
-                "invalid-email",
-                -5
-        );
+    void createUser_shouldThrowException_whenNameIsBlank() {
+        User user = new User("", "ivan@example.com", 25);
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -171,5 +170,73 @@ class UserServiceMockitoTest {
         );
 
         verify(userDao, never()).create(user);
+    }
+
+    @Test
+    void createUser_shouldThrowException_whenEmailIsBlank() {
+        User user = new User("Ivan", "", 25);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> userService.createUser(user)
+        );
+
+        verify(userDao, never()).create(user);
+    }
+
+    @Test
+    void createUser_shouldThrowException_whenEmailIsInvalid() {
+        User user = new User("Ivan", "invalid-email", 25);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> userService.createUser(user)
+        );
+
+        verify(userDao, never()).create(user);
+    }
+
+    @Test
+    void createUser_shouldThrowException_whenAgeIsNegative() {
+        User user = new User("Ivan", "ivan@example.com", -5);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> userService.createUser(user)
+        );
+
+        verify(userDao, never()).create(user);
+    }
+
+    @Test
+    void createUser_shouldThrowDuplicateEmailException_whenEmailAlreadyExists() {
+        User user = new User(
+                "Ivan",
+                "ivan@example.com",
+                25
+        );
+
+        SQLException sqlException = new SQLException(
+                "Duplicate key",
+                "23505"
+        );
+
+        ConstraintViolationException constraintException =
+                new ConstraintViolationException(
+                        "Duplicate email",
+                        sqlException,
+                        "users_email_key"
+                );
+
+        org.mockito.Mockito.doThrow(constraintException)
+                .when(userDao)
+                .create(user);
+
+        assertThrows(
+                DuplicateEmailException.class,
+                () -> userService.createUser(user)
+        );
+
+        verify(userDao).create(user);
     }
 }
