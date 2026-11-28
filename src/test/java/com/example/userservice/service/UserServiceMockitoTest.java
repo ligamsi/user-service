@@ -1,59 +1,69 @@
 package com.example.userservice.service;
 
-import com.example.userservice.dao.UserDao;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.junit.jupiter.api.AfterEach;
 import com.example.userservice.entity.User;
-import com.example.userservice.exception.DuplicateEmailException;
-import org.hibernate.exception.ConstraintViolationException;
-import java.sql.SQLException;
 import java.util.List;
+import com.example.userservice.repository.UserRepository;
+import jakarta.validation.Validator;
+import java.util.Optional;
+import java.util.Set;
+import com.example.userservice.exception.UserNotFoundException;
+import com.example.userservice.exception.DuplicateEmailException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceMockitoTest {
 
     @Mock
-    private UserDao userDao;
+    private UserRepository userRepository;
+
+    @Mock
+    private Validator validator;
 
     @InjectMocks
     private UserService userService;
 
-    @AfterEach
-    void tearDown() {
-        userService.close();
+    private void mockValidUser() {
+        when(validator.validate(any(User.class)))
+                .thenReturn(Set.of());
     }
 
     @Test
-    void deleteUser_shouldCallDao_whenUserExists() {
+    void deleteUser_shouldDeleteUser_whenUserExists() {
+        User user = new User();
+        user.setId(1L);
 
-        when(userDao.delete(1L)).thenReturn(true);
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(user));
 
         userService.deleteUser(1L);
 
-        verify(userDao).delete(1L);
+        verify(userRepository).delete(user);
     }
 
     @Test
     void deleteUser_shouldThrowException_whenUserDoesNotExist() {
-
-        when(userDao.delete(1L)).thenReturn(false);
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.empty());
 
         assertThrows(
-                IllegalArgumentException.class,
+                UserNotFoundException.class,
                 () -> userService.deleteUser(1L)
         );
 
-        verify(userDao).delete(1L);
+        verify(userRepository, never()).delete(any(User.class));
     }
 
     @Test
@@ -61,24 +71,26 @@ class UserServiceMockitoTest {
         User user = new User();
         user.setId(1L);
 
-        when(userDao.findById(1L)).thenReturn(user);
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(user));
 
         User result = userService.getUserById(1L);
 
         assertEquals(1L, result.getId());
-        verify(userDao).findById(1L);
+        verify(userRepository).findById(1L);
     }
 
     @Test
     void getUserById_shouldThrowException_whenUserDoesNotExist() {
-        when(userDao.findById(1L)).thenReturn(null);
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.empty());
 
         assertThrows(
-                IllegalArgumentException.class,
+                UserNotFoundException.class,
                 () -> userService.getUserById(1L)
         );
 
-        verify(userDao).findById(1L);
+        verify(userRepository).findById(1L);
     }
 
     @Test
@@ -88,49 +100,52 @@ class UserServiceMockitoTest {
                 new User()
         );
 
-        when(userDao.findAll()).thenReturn(users);
+        when(userRepository.findAll()).thenReturn(users);
 
         List<User> result = userService.getAllUsers();
 
         assertEquals(2, result.size());
-        verify(userDao).findAll();
+        verify(userRepository).findAll();
     }
 
     @Test
-    void updateUser_shouldCallDao_whenUserExists() {
-        when(userDao.update(
-                1L,
-                "Ivan",
-                "ivan@example.com",
-                25
-        )).thenReturn(true);
+    void updateUser_shouldUpdateUser_whenUserExists() {
+        mockValidUser();
 
-        userService.updateUser(
-                1L,
+        User user = new User(
                 "Ivan",
                 "ivan@example.com",
                 25
         );
+        user.setId(1L);
 
-        verify(userDao).update(
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(user));
+        when(userRepository.save(user))
+                .thenReturn(user);
+
+        User result = userService.updateUser(
                 1L,
-                "Ivan",
+                "Ivan Updated",
                 "ivan@example.com",
-                25
+                26
         );
+
+        assertEquals("Ivan Updated", result.getName());
+        assertEquals(26, result.getAge());
+
+        verify(userRepository).save(user);
     }
 
     @Test
     void updateUser_shouldThrowException_whenUserDoesNotExist() {
-        when(userDao.update(
-                1L,
-                "Ivan",
-                "ivan@example.com",
-                25
-        )).thenReturn(false);
+        mockValidUser();
+
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.empty());
 
         assertThrows(
-                IllegalArgumentException.class,
+                UserNotFoundException.class,
                 () -> userService.updateUser(
                         1L,
                         "Ivan",
@@ -139,104 +154,85 @@ class UserServiceMockitoTest {
                 )
         );
 
-        verify(userDao).update(
-                1L,
-                "Ivan",
-                "ivan@example.com",
-                25
-        );
+        verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
-    void createUser_shouldCallDao_whenDataIsValid() {
+    void updateUser_shouldThrowException_whenNewEmailAlreadyExists() {
+        mockValidUser();
+
         User user = new User(
                 "Ivan",
                 "ivan@example.com",
                 25
         );
+        user.setId(1L);
 
-        userService.createUser(user);
-
-        verify(userDao).create(user);
-    }
-
-    @Test
-    void createUser_shouldThrowException_whenNameIsBlank() {
-        User user = new User("", "ivan@example.com", 25);
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(user));
+        when(userRepository.existsByEmail("other@example.com"))
+                .thenReturn(true);
 
         assertThrows(
-                IllegalArgumentException.class,
-                () -> userService.createUser(user)
+                DuplicateEmailException.class,
+                () -> userService.updateUser(
+                        1L,
+                        "Ivan",
+                        "other@example.com",
+                        25
+                )
         );
 
-        verify(userDao, never()).create(user);
+        verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
-    void createUser_shouldThrowException_whenEmailIsBlank() {
-        User user = new User("Ivan", "", 25);
+    void createUser_shouldSaveUser_whenDataIsValid() {
+        mockValidUser();
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> userService.createUser(user)
-        );
+        User user = new User("Ivan", "ivan@example.com", 25);
 
-        verify(userDao, never()).create(user);
+        when(userRepository.existsByEmail(user.getEmail()))
+                .thenReturn(false);
+        when(userRepository.save(user)).thenReturn(user);
+
+        User result = userService.createUser(user);
+
+        assertEquals("Ivan", result.getName());
+        verify(userRepository).save(user);
     }
 
     @Test
-    void createUser_shouldThrowException_whenEmailIsInvalid() {
-        User user = new User("Ivan", "invalid-email", 25);
+    void createUser_shouldThrowException_whenEmailAlreadyExists() {
+        mockValidUser();
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> userService.createUser(user)
-        );
+        User user = new User("Ivan", "ivan@example.com", 25);
 
-        verify(userDao, never()).create(user);
-    }
-
-    @Test
-    void createUser_shouldThrowException_whenAgeIsNegative() {
-        User user = new User("Ivan", "ivan@example.com", -5);
-
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> userService.createUser(user)
-        );
-
-        verify(userDao, never()).create(user);
-    }
-
-    @Test
-    void createUser_shouldThrowDuplicateEmailException_whenEmailAlreadyExists() {
-        User user = new User(
-                "Ivan",
-                "ivan@example.com",
-                25
-        );
-
-        SQLException sqlException = new SQLException(
-                "Duplicate key",
-                "23505"
-        );
-
-        ConstraintViolationException constraintException =
-                new ConstraintViolationException(
-                        "Duplicate email",
-                        sqlException,
-                        "users_email_key"
-                );
-
-        org.mockito.Mockito.doThrow(constraintException)
-                .when(userDao)
-                .create(user);
+        when(userRepository.existsByEmail(user.getEmail()))
+                .thenReturn(true);
 
         assertThrows(
                 DuplicateEmailException.class,
                 () -> userService.createUser(user)
         );
 
-        verify(userDao).create(user);
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void createUser_shouldNotSaveUser_whenValidationFails() {
+        User user = new User("", "ivan@example.com", 25);
+
+        when(validator.validate(any(User.class)))
+                .thenReturn(Set.of(
+                        mock(jakarta.validation.ConstraintViolation.class)
+                ));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> userService.createUser(user)
+        );
+
+        verify(userRepository, never()).save(any(User.class));
     }
 }

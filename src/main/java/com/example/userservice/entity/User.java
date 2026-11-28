@@ -81,6 +81,13 @@ public class User {
         this.createdAt = createdAt;
     }
 
+    @PrePersist
+    protected void onCreate() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+    }
+
     @Override
     public String toString() {
         return "User{" +
