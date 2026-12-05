@@ -12,8 +12,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
 import org.junit.jupiter.api.BeforeEach;
-import com.example.userservice.repository.UserRepository;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import com.example.userservice.repository.UserRepository;
+import com.example.userservice.event.UserEventProducer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -26,6 +28,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @AutoConfigureMockMvc
 @Testcontainers
 class UserControllerIntegrationTest {
+    @MockitoBean
+    private UserEventProducer userEventProducer;
+
     @Autowired
     private MockMvc mockMvc;
 

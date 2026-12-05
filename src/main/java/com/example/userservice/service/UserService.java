@@ -6,6 +6,8 @@ import com.example.userservice.exception.DuplicateEmailException;
 import com.example.userservice.exception.DatabaseException;
 import com.example.userservice.repository.UserRepository;
 import com.example.userservice.exception.UserNotFoundException;
+import com.example.userservice.event.UserEvent;
+import com.example.userservice.event.UserEventProducer;
 
 import jakarta.validation.Validator;
 import org.slf4j.Logger;
@@ -22,10 +24,16 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final Validator validator;
+    private final UserEventProducer userEventProducer;
 
-    public UserService(UserRepository userRepository, Validator validator) {
+    public UserService(
+            UserRepository userRepository,
+            Validator validator,
+            UserEventProducer userEventProducer
+    ) {
         this.userRepository = userRepository;
         this.validator = validator;
+        this.userEventProducer = userEventProducer;
     }
 
     public User createUser(User user) {
@@ -43,6 +51,13 @@ public class UserService {
         logger.info("Creating user with email: {}", user.getEmail());
 
         User savedUser = userRepository.save(user);
+
+        userEventProducer.sendUserEvent(
+                new UserEvent(
+                        savedUser.getEmail(),
+                        UserEvent.Operation.CREATED
+                )
+        );
 
         logger.info(
                 "User created successfully with ID: {}",
@@ -107,6 +122,13 @@ public class UserService {
         User user = getUserById(id);
 
         userRepository.delete(user);
+
+        userEventProducer.sendUserEvent(
+                new UserEvent(
+                        user.getEmail(),
+                        UserEvent.Operation.DELETED
+                )
+        );
 
         logger.info("User with ID {} deleted successfully", id);
     }

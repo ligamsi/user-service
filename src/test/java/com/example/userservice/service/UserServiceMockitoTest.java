@@ -13,6 +13,8 @@ import java.util.Optional;
 import java.util.Set;
 import com.example.userservice.exception.UserNotFoundException;
 import com.example.userservice.exception.DuplicateEmailException;
+import com.example.userservice.event.UserEventProducer;
+import com.example.userservice.event.UserEvent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
@@ -23,8 +25,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 
 
+
 @ExtendWith(MockitoExtension.class)
 class UserServiceMockitoTest {
+    @Mock
+    private UserEventProducer userEventProducer;
 
     @Mock
     private UserRepository userRepository;
@@ -44,6 +49,7 @@ class UserServiceMockitoTest {
     void deleteUser_shouldDeleteUser_whenUserExists() {
         User user = new User();
         user.setId(1L);
+        user.setEmail("ivan@example.com");
 
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(user));
@@ -51,6 +57,13 @@ class UserServiceMockitoTest {
         userService.deleteUser(1L);
 
         verify(userRepository).delete(user);
+
+        verify(userEventProducer).sendUserEvent(
+                new UserEvent(
+                        "ivan@example.com",
+                        UserEvent.Operation.DELETED
+                )
+        );
     }
 
     @Test
@@ -200,6 +213,13 @@ class UserServiceMockitoTest {
 
         assertEquals("Ivan", result.getName());
         verify(userRepository).save(user);
+
+        verify(userEventProducer).sendUserEvent(
+                new UserEvent(
+                        "ivan@example.com",
+                        UserEvent.Operation.CREATED
+                )
+        );
     }
 
     @Test
