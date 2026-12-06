@@ -1,6 +1,9 @@
 package com.example.userservice.event;
 
+import java.util.UUID;
+
 public record UserEvent(
+        UUID eventId,
         String email,
         Operation operation
 ) {

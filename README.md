@@ -1,22 +1,26 @@
 # User Service
 
-REST API для управления пользователями. Приложение построено на Java 21 и Spring Boot, использует Spring Data JPA для работы с PostgreSQL.
+REST API для управления пользователями. Приложение построено на Java 21 и Spring Boot, использует Spring Data JPA для работы с PostgreSQL и Apache Kafka для отправки событий другим микросервисам.
+
+При создании или удалении пользователя приложение публикует событие в Kafka. Эти события обрабатываются микросервисом `notification-service`, который отправляет email-уведомления.
 
 ## Используемые технологии
 
-- Java 21
-- Maven
-- Spring Boot 3.5.7
-- Spring Web
-- Spring Data JPA
-- Hibernate ORM (в качестве JPA-провайдера)
-- PostgreSQL
-- Jakarta Bean Validation
-- JUnit 5
-- Mockito
-- MockMvc
-- Testcontainers
-- SLF4J и Logback
+- **Java 21** - язык программирования.
+- **Maven** - сборка проекта и управление зависимостями.
+- **Spring Boot 3.5.7** - основной фреймворк.
+- **Spring Web** - создание REST API.
+- **Spring Data JPA** - работа с базой данных.
+- **Hibernate ORM** - JPA-провайдер.
+- **PostgreSQL** - реляционная база данных.
+- **Jakarta Bean Validation** - валидация входящих данных.
+- **Spring Kafka** - интеграция с Kafka.
+- **Apache Kafka 4.1.1** - брокер сообщений.
+- **JUnit 5** - написание тестов.
+- **Mockito** - создание mock-объектов.
+- **MockMvc** - тестирование REST API.
+- **Testcontainers** - интеграционное тестирование с использованием Docker.
+- **SLF4J и Logback** - логирование.
 
 ## Возможности приложения
 
@@ -35,6 +39,7 @@ REST API для управления пользователями. Прилож�
 - Использование DTO для передачи данных между API и клиентом.
 - Разделение приложения на Controller, Service и Repository.
 - Логирование операций.
+- Публикация событий в Apache Kafka при создании и удалении пользователей.
 - Модульные и интеграционные тесты.
 
 ## Структура сущности User
@@ -96,6 +101,37 @@ REST API для управления пользователями. Прилож�
 | 409 Conflict | Электронная почта уже используется |
 | 500 Internal Server Error | Внутренняя ошибка сервера |
 
+## Интеграция с Apache Kafka
+
+Приложение использует Apache Kafka для обмена событиями с другими микросервисами.
+
+При создании или удалении пользователя `user-service` публикует событие в топик `user-events`.
+
+Каждое событие содержит:
+
+| Поле | Тип | Описание |
+|---|---|---|
+| eventId | UUID | Уникальный идентификатор события |
+| email | String | Email пользователя |
+| operation | Operation | Тип операции |
+
+Поддерживаемые операции:
+
+- `CREATED` - пользователь создан.
+- `DELETED` - пользователь удалён.
+
+Пример события:
+
+```json
+{
+  "eventId": "550e8400-e29b-41d4-a716-446655440000",
+  "email": "ivan@example.com",
+  "operation": "CREATED"
+}
+```
+
+Kafka используется для асинхронного взаимодействия между сервисами: `user-service` публикует событие, а `notification-service` получает его и отправляет соответствующее email-уведомление.
+
 ## Структура проекта
 
 ```text
@@ -111,6 +147,9 @@ user-service/
 │   │   │   │   └── UserResponse.java
 │   │   │   ├── entity/
 │   │   │   │   └── User.java
+│   │   │   ├── event/
+│   │   │   │   ├── UserEvent.java
+│   │   │   │   └── UserEventProducer.java
 │   │   │   ├── exception/
 │   │   │   │   ├── handler/
 │   │   │   │   │   └── GlobalExceptionHandler.java
@@ -132,6 +171,7 @@ user-service/
 │           │   └── UserControllerIntegrationTest.java
 │           └── service/
 │               └── UserServiceMockitoTest.java
+├── docker-compose.yml
 ├── pom.xml
 ├── README.md
 └── .gitignore
@@ -143,8 +183,9 @@ user-service/
 
 - JDK 21 или новее.
 - PostgreSQL.
-- Maven.
-- Docker Desktop - для запуска интеграционных тестов с Testcontainers.
+- Docker Desktop.
+- Maven (можно использовать Maven Wrapper, уже включённый в проект).
+- IntelliJ IDEA или другую Java IDE.
 
 ## Настройка базы данных
 
@@ -154,9 +195,9 @@ user-service/
 
 | Переменная | Описание |
 |---|---|
-| DB_URL | URL подключения к PostgreSQL |
-| DB_USERNAME | Имя пользователя базы данных |
-| DB_PASSWORD | Пароль пользователя базы данных |
+| `DB_URL` | URL подключения к PostgreSQL |
+| `DB_USERNAME` | Имя пользователя базы данных |
+| `DB_PASSWORD` | Пароль пользователя базы данных |
 
 Пример значений:
 
@@ -172,15 +213,40 @@ DB_PASSWORD=your_password
 
 Для управления схемой базы данных используется настройка Hibernate `ddl-auto=update`.
 
+## Настройка и запуск Kafka
+
+Kafka запускается через Docker Compose из корневой папки проекта.
+
+Для запуска брокера выполните:
+
+```powershell
+docker compose up -d
+```
+
+Для проверки запущенных контейнеров:
+
+```powershell
+docker ps
+```
+
+По умолчанию приложение подключается к Kafka по адресу:
+
+```properties
+spring.kafka.bootstrap-servers=localhost:9092
+```
+
 ## Запуск приложения
 
 1. Убедиться, что PostgreSQL запущен.
 2. Проверить наличие базы данных `user_service`.
 3. Настроить переменные окружения.
-4. Запустить приложение командой:
+4. Запустить Kafka через Docker Compose.
+5. Запустить приложение командой:
 
-```bash
-mvn spring-boot:run
+В Windows:
+
+```powershell
+.\mvnw.cmd spring-boot:run
 ```
 
 Либо запустить класс `UserServiceApplication` через IntelliJ IDEA.
@@ -191,17 +257,26 @@ mvn spring-boot:run
 
 Для запуска всех тестов выполнить:
 
-```bash
-mvn test
+В Windows:
+
+```powershell
+.\mvnw.cmd test
 ```
 
 В проекте используются два типа тестов:
 
 - **Unit-тесты** - проверяют бизнес-логику `UserService` с помощью JUnit 5 и Mockito.
-- **Интеграционные тесты** - проверяют REST API через MockMvc и PostgreSQL в Testcontainers.
+- **Интеграционные тесты** - проверяют REST API и взаимодействие с инфраструктурой с использованием MockMvc и Testcontainers.
 
-Для интеграционных тестов необходим запущенный Docker.
+Для интеграционных тестов необходим запущенный Docker Desktop.
 
 ## Логирование
 
-Для логирования используется SLF4J и Logback. В приложении регистрируются основные операции с пользователями и результаты их выполнения.
+Для логирования используется SLF4J и Logback.
+
+В приложении регистрируются основные операции с пользователями и результаты их выполнения.
+
+## Связанные проекты
+
+- **user-service** - REST API для управления пользователями и публикации событий в Kafka.
+- **notification-service** - получение событий из Kafka и отправка email-уведомлений через SMTP.

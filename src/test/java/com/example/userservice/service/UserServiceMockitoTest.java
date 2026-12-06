@@ -23,8 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-
-
+import static org.mockito.ArgumentMatchers.argThat;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceMockitoTest {
@@ -59,9 +58,10 @@ class UserServiceMockitoTest {
         verify(userRepository).delete(user);
 
         verify(userEventProducer).sendUserEvent(
-                new UserEvent(
-                        "ivan@example.com",
-                        UserEvent.Operation.DELETED
+                argThat(event ->
+                        event.eventId() != null
+                                && event.email().equals("ivan@example.com")
+                                && event.operation() == UserEvent.Operation.DELETED
                 )
         );
     }
@@ -215,9 +215,10 @@ class UserServiceMockitoTest {
         verify(userRepository).save(user);
 
         verify(userEventProducer).sendUserEvent(
-                new UserEvent(
-                        "ivan@example.com",
-                        UserEvent.Operation.CREATED
+                argThat(event ->
+                        event.eventId() != null
+                                && event.email().equals("ivan@example.com")
+                                && event.operation() == UserEvent.Operation.CREATED
                 )
         );
     }

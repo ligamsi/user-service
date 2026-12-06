@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class UserService {
@@ -54,6 +55,7 @@ public class UserService {
 
         userEventProducer.sendUserEvent(
                 new UserEvent(
+                        UUID.randomUUID(),
                         savedUser.getEmail(),
                         UserEvent.Operation.CREATED
                 )
@@ -125,6 +127,7 @@ public class UserService {
 
         userEventProducer.sendUserEvent(
                 new UserEvent(
+                        UUID.randomUUID(),
                         user.getEmail(),
                         UserEvent.Operation.DELETED
                 )
