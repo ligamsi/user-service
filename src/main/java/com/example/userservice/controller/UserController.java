@@ -26,10 +26,10 @@ public class UserController {
     private final UserMapper userMapper;
 
     public UserController(
-            UserService userService,
+            UserService userServiceImpl,
             UserMapper userMapper
     ) {
-        this.userService = userService;
+        this.userService = userServiceImpl;
         this.userMapper = userMapper;
     }
 
