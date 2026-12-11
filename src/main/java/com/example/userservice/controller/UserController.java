@@ -14,6 +14,10 @@ import org.springframework.web.bind.annotation.*;
 import java.net.URI;
 import java.util.List;
 
+/**
+ * REST-контроллер для управления пользовательскими аккаунтами.
+ * Предоставляет API для создания, получения, обновления и удаления пользователей.
+ */
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
@@ -29,6 +33,11 @@ public class UserController {
         this.userMapper = userMapper;
     }
 
+    /**
+     * Возвращает список всех пользователей.
+     *
+     * @return список пользователей в формате UserResponse
+     */
     @GetMapping
     public List<UserResponse> getAllUsers() {
         return userService.getAllUsers()
@@ -37,6 +46,12 @@ public class UserController {
                 .toList();
     }
 
+    /**
+     * Возвращает пользователя по его идентификатору.
+     *
+     * @param id идентификатор пользователя
+     * @return данные найденного пользователя
+     */
     @GetMapping("/{id}")
     public UserResponse getUserById(@PathVariable Long id) {
         return userMapper.toResponse(
@@ -44,6 +59,12 @@ public class UserController {
         );
     }
 
+    /**
+     * Создаёт нового пользователя.
+     *
+     * @param request данные для создания пользователя
+     * @return HTTP-ответ с данными созданного пользователя и ссылкой на ресурс
+     */
     @PostMapping
     public ResponseEntity<UserResponse> createUser(
             @Valid @RequestBody CreateUserRequest request
@@ -59,6 +80,13 @@ public class UserController {
                 .body(response);
     }
 
+    /**
+     * Обновляет данные существующего пользователя.
+     *
+     * @param id идентификатор пользователя
+     * @param request новые данные пользователя
+     * @return обновлённые данные пользователя
+     */
     @PutMapping("/{id}")
     public UserResponse updateUser(
             @PathVariable Long id,
@@ -74,6 +102,11 @@ public class UserController {
         return userMapper.toResponse(user);
     }
 
+    /**
+     * Удаляет пользователя по его идентификатору.
+     *
+     * @param id идентификатор пользователя
+     */
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteUser(@PathVariable Long id) {
