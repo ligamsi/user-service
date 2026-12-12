@@ -13,7 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 import com.example.userservice.exception.UserNotFoundException;
 import com.example.userservice.exception.DuplicateEmailException;
-import com.example.userservice.event.UserEventProducer;
+import com.example.userservice.kafka.UserEventProducer;
 import com.example.userservice.event.UserEvent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -26,7 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.ArgumentMatchers.argThat;
 
 @ExtendWith(MockitoExtension.class)
-class UserServiceMockitoTest {
+class UserServiceImplMockitoTest {
     @Mock
     private UserEventProducer userEventProducer;
 
@@ -37,7 +37,7 @@ class UserServiceMockitoTest {
     private Validator validator;
 
     @InjectMocks
-    private UserService userService;
+    private UserServiceImpl userServiceImpl;
 
     private void mockValidUser() {
         when(validator.validate(any(User.class)))
@@ -53,7 +53,7 @@ class UserServiceMockitoTest {
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(user));
 
-        userService.deleteUser(1L);
+        userServiceImpl.deleteUser(1L);
 
         verify(userRepository).delete(user);
 
@@ -73,7 +73,7 @@ class UserServiceMockitoTest {
 
         assertThrows(
                 UserNotFoundException.class,
-                () -> userService.deleteUser(1L)
+                () -> userServiceImpl.deleteUser(1L)
         );
 
         verify(userRepository, never()).delete(any(User.class));
@@ -87,7 +87,7 @@ class UserServiceMockitoTest {
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(user));
 
-        User result = userService.getUserById(1L);
+        User result = userServiceImpl.getUserById(1L);
 
         assertEquals(1L, result.getId());
         verify(userRepository).findById(1L);
@@ -100,7 +100,7 @@ class UserServiceMockitoTest {
 
         assertThrows(
                 UserNotFoundException.class,
-                () -> userService.getUserById(1L)
+                () -> userServiceImpl.getUserById(1L)
         );
 
         verify(userRepository).findById(1L);
@@ -115,7 +115,7 @@ class UserServiceMockitoTest {
 
         when(userRepository.findAll()).thenReturn(users);
 
-        List<User> result = userService.getAllUsers();
+        List<User> result = userServiceImpl.getAllUsers();
 
         assertEquals(2, result.size());
         verify(userRepository).findAll();
@@ -137,7 +137,7 @@ class UserServiceMockitoTest {
         when(userRepository.save(user))
                 .thenReturn(user);
 
-        User result = userService.updateUser(
+        User result = userServiceImpl.updateUser(
                 1L,
                 "Ivan Updated",
                 "ivan@example.com",
@@ -159,7 +159,7 @@ class UserServiceMockitoTest {
 
         assertThrows(
                 UserNotFoundException.class,
-                () -> userService.updateUser(
+                () -> userServiceImpl.updateUser(
                         1L,
                         "Ivan",
                         "ivan@example.com",
@@ -188,7 +188,7 @@ class UserServiceMockitoTest {
 
         assertThrows(
                 DuplicateEmailException.class,
-                () -> userService.updateUser(
+                () -> userServiceImpl.updateUser(
                         1L,
                         "Ivan",
                         "other@example.com",
@@ -209,7 +209,7 @@ class UserServiceMockitoTest {
                 .thenReturn(false);
         when(userRepository.save(user)).thenReturn(user);
 
-        User result = userService.createUser(user);
+        User result = userServiceImpl.createUser(user);
 
         assertEquals("Ivan", result.getName());
         verify(userRepository).save(user);
@@ -234,7 +234,7 @@ class UserServiceMockitoTest {
 
         assertThrows(
                 DuplicateEmailException.class,
-                () -> userService.createUser(user)
+                () -> userServiceImpl.createUser(user)
         );
 
         verify(userRepository, never()).save(any(User.class));
@@ -251,7 +251,7 @@ class UserServiceMockitoTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> userService.createUser(user)
+                () -> userServiceImpl.createUser(user)
         );
 
         verify(userRepository, never()).save(any(User.class));
