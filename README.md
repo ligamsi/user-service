@@ -16,6 +16,9 @@ REST API для управления пользователями. Прилож�
 - **Jakarta Bean Validation** - валидация входящих данных.
 - **Spring Kafka** - интеграция с Kafka.
 - **Apache Kafka 4.1.1** - брокер сообщений.
+- **Springdoc OpenAPI** - автоматическая генерация документации API.
+- **Swagger UI** - веб-интерфейс для изучения и тестирования API.
+- **Spring HATEOAS** - добавление навигационных ссылок в ответы API.
 - **JUnit 5** - написание тестов.
 - **Mockito** - создание mock-объектов.
 - **MockMvc** - тестирование REST API.
@@ -40,6 +43,9 @@ REST API для управления пользователями. Прилож�
 - Разделение приложения на Controller, Service и Repository.
 - Логирование операций.
 - Публикация событий в Apache Kafka при создании и удалении пользователей.
+- Автоматическая документация API с помощью OpenAPI.
+- Тестирование API через Swagger UI.
+- Поддержка HATEOAS для навигации между ресурсами.
 - Модульные и интеграционные тесты.
 
 ## Структура сущности User
@@ -101,6 +107,52 @@ REST API для управления пользователями. Прилож�
 | 409 Conflict | Электронная почта уже используется |
 | 500 Internal Server Error | Внутренняя ошибка сервера |
 
+## Swagger и OpenAPI
+
+Для документирования REST API используется Springdoc OpenAPI.
+
+Swagger UI позволяет просматривать описание доступных endpoint-ов, изучать параметры запросов и выполнять запросы непосредственно через браузер.
+
+После запуска приложения документация доступна по адресам:
+
+- **Swagger UI:** `http://localhost:8080/swagger-ui/index.html`
+- **OpenAPI JSON:** `http://localhost:8080/v3/api-docs`
+
+## HATEOAS
+
+Для поддержки HATEOAS используется Spring HATEOAS.
+
+API возвращает не только данные пользователя, но и ссылки для навигации между ресурсами.
+
+Пример ответа при получении пользователя через `GET /api/users/{id}`:
+
+```json
+{
+  "id": 2,
+  "name": "Vasya",
+  "email": "vasya@mail.ru",
+  "age": 21,
+  "createdAt": "2026-11-14T11:31:46.183521",
+  "_links": {
+    "self": {
+      "href": "http://localhost:8080/api/users/2"
+    },
+    "collection": {
+      "href": "http://localhost:8080/api/users"
+    }
+  }
+}
+```
+
+Используемые ссылки:
+
+- `self` - ссылка на текущего пользователя.
+- `collection` - ссылка на коллекцию пользователей.
+
+При получении списка пользователей `GET /api/users` API возвращает коллекцию с элементами в `_embedded` и ссылкой `self` на саму коллекцию. Каждый пользователь также содержит собственные навигационные ссылки.
+
+Для формирования ссылок используется отдельный компонент `UserModelAssembler`, реализующий `RepresentationModelAssembler`.
+
 ## Интеграция с Apache Kafka
 
 Приложение использует Apache Kafka для обмена событиями с другими микросервисами.
@@ -139,29 +191,34 @@ user-service/
 ├── src/
 │   ├── main/
 │   │   ├── java/com/example/userservice/
+│   │   │   ├── assembler/
+│   │   │   │   └── UserModelAssembler.java
 │   │   │   ├── controller/
 │   │   │   │   └── UserController.java
 │   │   │   ├── dto/
 │   │   │   │   ├── CreateUserRequest.java
 │   │   │   │   ├── UpdateUserRequest.java
+│   │   │   │   ├── package-info.java
 │   │   │   │   └── UserResponse.java
 │   │   │   ├── entity/
 │   │   │   │   └── User.java
 │   │   │   ├── event/
-│   │   │   │   ├── UserEvent.java
-│   │   │   │   └── UserEventProducer.java
+│   │   │   │   └── UserEvent.java
 │   │   │   ├── exception/
 │   │   │   │   ├── handler/
 │   │   │   │   │   └── GlobalExceptionHandler.java
 │   │   │   │   ├── DatabaseException.java
 │   │   │   │   ├── DuplicateEmailException.java
 │   │   │   │   └── UserNotFoundException.java
+│   │   │   ├── kafka/
+│   │   │   │   └── UserEventProducer.java
 │   │   │   ├── mapper/
 │   │   │   │   └── UserMapper.java
 │   │   │   ├── repository/
 │   │   │   │   └── UserRepository.java
 │   │   │   ├── service/
-│   │   │   │   └── UserService.java
+│   │   │   │   ├── UserService.java
+│   │   │   │   └── UserServiceImpl.java
 │   │   │   └── UserServiceApplication.java
 │   │   └── resources/
 │   │       └── application.properties
@@ -170,7 +227,7 @@ user-service/
 │           ├── controller/
 │           │   └── UserControllerIntegrationTest.java
 │           └── service/
-│               └── UserServiceMockitoTest.java
+│               └── UserServiceImplMockitoTest.java
 ├── docker-compose.yml
 ├── pom.xml
 ├── README.md
@@ -253,6 +310,10 @@ spring.kafka.bootstrap-servers=localhost:9092
 
 По умолчанию приложение использует порт `8080`.
 
+После запуска Swagger UI доступен по адресу:
+
+`http://localhost:8080/swagger-ui/index.html`
+
 ## Запуск тестов
 
 Для запуска всех тестов выполнить:
@@ -265,7 +326,7 @@ spring.kafka.bootstrap-servers=localhost:9092
 
 В проекте используются два типа тестов:
 
-- **Unit-тесты** - проверяют бизнес-логику `UserService` с помощью JUnit 5 и Mockito.
+- **Unit-тесты** - проверяют бизнес-логику `UserServiceImpl` с помощью JUnit 5 и Mockito.
 - **Интеграционные тесты** - проверяют REST API и взаимодействие с инфраструктурой с использованием MockMvc и Testcontainers.
 
 Для интеграционных тестов необходим запущенный Docker Desktop.
