@@ -136,9 +136,14 @@ class UserControllerIntegrationTest {
 
         mockMvc.perform(get("/api/users"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].name").value("John"))
-                .andExpect(jsonPath("$[1].name").value("Alex"));
+                .andExpect(jsonPath("$._embedded.userResponseList", hasSize(2)))
+                .andExpect(jsonPath("$._embedded.userResponseList[0].name").value("John"))
+                .andExpect(jsonPath("$._embedded.userResponseList[1].name").value("Alex"))
+                .andExpect(jsonPath("$._links.self.href").value("http://localhost/api/users"))
+                .andExpect(jsonPath("$._embedded.userResponseList[0]._links.self.href").exists())
+                .andExpect(jsonPath("$._embedded.userResponseList[0]._links.collection.href").value("http://localhost/api/users"))
+                .andExpect(jsonPath("$._embedded.userResponseList[1]._links.self.href").exists())
+                .andExpect(jsonPath("$._embedded.userResponseList[1]._links.collection.href").value("http://localhost/api/users"));
     }
 
     @Test
