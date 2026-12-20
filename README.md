@@ -8,7 +8,10 @@ REST API для управления пользователями. Прилож�
 
 - **Java 21** - язык программирования.
 - **Maven** - сборка проекта и управление зависимостями.
-- **Spring Boot 3.5.7** - основной фреймворк.
+- **Spring Boot 4.2.0** - основной фреймворк.
+- **Spring Cloud 2026.0.0** - интеграция с микросервисной инфраструктурой.
+- **Spring Cloud Config Client** - получение внешней конфигурации.
+- **Spring Cloud Netflix Eureka Client** - регистрация в Service Discovery.
 - **Spring Web** - создание REST API.
 - **Spring Data JPA** - работа с базой данных.
 - **Hibernate ORM** - JPA-провайдер.
@@ -184,6 +187,33 @@ API возвращает не только данные пользователя
 
 Kafka используется для асинхронного взаимодействия между сервисами: `user-service` публикует событие, а `notification-service` получает его и отправляет соответствующее email-уведомление.
 
+## Интеграция со Spring Cloud
+
+Приложение получает внешнюю конфигурацию из `config-server` по адресу `http://localhost:8888`. Настройки подключения к PostgreSQL, Kafka и логирование находятся в файле `config-server/config-repo/user-service.yml`. В локальном `application.properties` остаются только имя приложения и импорт конфигурации.
+
+После запуска `user-service` регистрируется в Eureka:
+
+- **Eureka Dashboard:** `http://localhost:8761/`
+- **Config Server:** `http://localhost:8888`
+
+Доступ к REST API возможен через API Gateway:
+
+- **API Gateway:** `http://localhost:8082/api/users`
+
+Примеры запросов через Gateway:
+
+```powershell
+curl.exe http://localhost:8082/api/users
+curl.exe http://localhost:8082/api/users/1
+curl.exe -X POST http://localhost:8082/api/users `
+  -H "Content-Type: application/json" `
+  -d '{"name":"Ivan","email":"ivan@example.com","age":25}'
+curl.exe -X PUT http://localhost:8082/api/users/1 `
+  -H "Content-Type: application/json" `
+  -d '{"name":"Ivan Updated","email":"ivan.updated@example.com","age":26}'
+curl.exe -X DELETE http://localhost:8082/api/users/1
+```
+
 ## Структура проекта
 
 ```text
@@ -266,7 +296,7 @@ DB_PASSWORD=your_password
 
 Вместо `your_password` необходимо указать собственный пароль.
 
-Приложение получает настройки подключения из переменных окружения через `application.properties`.
+Приложение получает настройки подключения из Config Server (`config-server/config-repo/user-service.yml`), где используются переменные окружения `DB_URL`, `DB_USERNAME` и `DB_PASSWORD`.
 
 Для управления схемой базы данных используется настройка Hibernate `ddl-auto=update`.
 
@@ -298,7 +328,8 @@ spring.kafka.bootstrap-servers=localhost:9092
 2. Проверить наличие базы данных `user_service`.
 3. Настроить переменные окружения.
 4. Запустить Kafka через Docker Compose.
-5. Запустить приложение командой:
+5. Запустить `discovery-server` (порт `8761`) и `config-server` (порт `8888`).
+6. Запустить приложение командой:
 
 В Windows:
 
@@ -313,6 +344,8 @@ spring.kafka.bootstrap-servers=localhost:9092
 После запуска Swagger UI доступен по адресу:
 
 `http://localhost:8080/swagger-ui/index.html`
+
+REST API также доступно через API Gateway: `http://localhost:8082/api/users`.
 
 ## Запуск тестов
 
@@ -329,7 +362,7 @@ spring.kafka.bootstrap-servers=localhost:9092
 - **Unit-тесты** - проверяют бизнес-логику `UserServiceImpl` с помощью JUnit 5 и Mockito.
 - **Интеграционные тесты** - проверяют REST API и взаимодействие с инфраструктурой с использованием MockMvc и Testcontainers.
 
-Для интеграционных тестов необходим запущенный Docker Desktop.
+Для интеграционных тестов необходим запущенный Docker Desktop. Тестовая конфигурация находится в `src/test/resources/application.properties`: Config Server и Eureka отключены, а PostgreSQL запускается через Testcontainers.
 
 ## Логирование
 
@@ -341,3 +374,6 @@ spring.kafka.bootstrap-servers=localhost:9092
 
 - **user-service** - REST API для управления пользователями и публикации событий в Kafka.
 - **notification-service** - получение событий из Kafka и отправка email-уведомлений через SMTP.
+- **api-gateway** - единая точка входа и маршрутизация запросов к микросервисам.
+- **discovery-server** - Eureka Server для регистрации и обнаружения сервисов.
+- **config-server** - внешняя конфигурация сервисов.
