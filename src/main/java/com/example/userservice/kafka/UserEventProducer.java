@@ -1,5 +1,6 @@
-package com.example.userservice.event;
+package com.example.userservice.kafka;
 
+import com.example.userservice.event.UserEvent;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
