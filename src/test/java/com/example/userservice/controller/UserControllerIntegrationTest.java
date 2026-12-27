@@ -1,7 +1,7 @@
 package com.example.userservice.controller;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -15,7 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.example.userservice.repository.UserRepository;
-import com.example.userservice.event.UserEventProducer;
+import com.example.userservice.kafka.UserEventProducer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -136,9 +136,14 @@ class UserControllerIntegrationTest {
 
         mockMvc.perform(get("/api/users"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].name").value("John"))
-                .andExpect(jsonPath("$[1].name").value("Alex"));
+                .andExpect(jsonPath("$._embedded.userResponseList", hasSize(2)))
+                .andExpect(jsonPath("$._embedded.userResponseList[0].name").value("John"))
+                .andExpect(jsonPath("$._embedded.userResponseList[1].name").value("Alex"))
+                .andExpect(jsonPath("$._links.self.href").value("http://localhost/api/users"))
+                .andExpect(jsonPath("$._embedded.userResponseList[0]._links.self.href").exists())
+                .andExpect(jsonPath("$._embedded.userResponseList[0]._links.collection.href").value("http://localhost/api/users"))
+                .andExpect(jsonPath("$._embedded.userResponseList[1]._links.self.href").exists())
+                .andExpect(jsonPath("$._embedded.userResponseList[1]._links.collection.href").value("http://localhost/api/users"));
     }
 
     @Test

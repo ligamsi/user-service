@@ -8,7 +8,10 @@ REST API для управления пользователями. Прилож�
 
 - **Java 21** - язык программирования.
 - **Maven** - сборка проекта и управление зависимостями.
-- **Spring Boot 3.5.7** - основной фреймворк.
+- **Spring Boot 4.2.0** - основной фреймворк.
+- **Spring Cloud 2026.0.0** - интеграция с микросервисной инфраструктурой.
+- **Spring Cloud Config Client** - получение внешней конфигурации.
+- **Spring Cloud Netflix Eureka Client** - регистрация в Service Discovery.
 - **Spring Web** - создание REST API.
 - **Spring Data JPA** - работа с базой данных.
 - **Hibernate ORM** - JPA-провайдер.
@@ -16,6 +19,9 @@ REST API для управления пользователями. Прилож�
 - **Jakarta Bean Validation** - валидация входящих данных.
 - **Spring Kafka** - интеграция с Kafka.
 - **Apache Kafka 4.1.1** - брокер сообщений.
+- **Springdoc OpenAPI** - автоматическая генерация документации API.
+- **Swagger UI** - веб-интерфейс для изучения и тестирования API.
+- **Spring HATEOAS** - добавление навигационных ссылок в ответы API.
 - **JUnit 5** - написание тестов.
 - **Mockito** - создание mock-объектов.
 - **MockMvc** - тестирование REST API.
@@ -40,6 +46,9 @@ REST API для управления пользователями. Прилож�
 - Разделение приложения на Controller, Service и Repository.
 - Логирование операций.
 - Публикация событий в Apache Kafka при создании и удалении пользователей.
+- Автоматическая документация API с помощью OpenAPI.
+- Тестирование API через Swagger UI.
+- Поддержка HATEOAS для навигации между ресурсами.
 - Модульные и интеграционные тесты.
 
 ## Структура сущности User
@@ -101,6 +110,52 @@ REST API для управления пользователями. Прилож�
 | 409 Conflict | Электронная почта уже используется |
 | 500 Internal Server Error | Внутренняя ошибка сервера |
 
+## Swagger и OpenAPI
+
+Для документирования REST API используется Springdoc OpenAPI.
+
+Swagger UI позволяет просматривать описание доступных endpoint-ов, изучать параметры запросов и выполнять запросы непосредственно через браузер.
+
+После запуска приложения документация доступна по адресам:
+
+- **Swagger UI:** `http://localhost:8080/swagger-ui/index.html`
+- **OpenAPI JSON:** `http://localhost:8080/v3/api-docs`
+
+## HATEOAS
+
+Для поддержки HATEOAS используется Spring HATEOAS.
+
+API возвращает не только данные пользователя, но и ссылки для навигации между ресурсами.
+
+Пример ответа при получении пользователя через `GET /api/users/{id}`:
+
+```json
+{
+  "id": 2,
+  "name": "Vasya",
+  "email": "vasya@mail.ru",
+  "age": 21,
+  "createdAt": "2026-11-14T11:31:46.183521",
+  "_links": {
+    "self": {
+      "href": "http://localhost:8080/api/users/2"
+    },
+    "collection": {
+      "href": "http://localhost:8080/api/users"
+    }
+  }
+}
+```
+
+Используемые ссылки:
+
+- `self` - ссылка на текущего пользователя.
+- `collection` - ссылка на коллекцию пользователей.
+
+При получении списка пользователей `GET /api/users` API возвращает коллекцию с элементами в `_embedded` и ссылкой `self` на саму коллекцию. Каждый пользователь также содержит собственные навигационные ссылки.
+
+Для формирования ссылок используется отдельный компонент `UserModelAssembler`, реализующий `RepresentationModelAssembler`.
+
 ## Интеграция с Apache Kafka
 
 Приложение использует Apache Kafka для обмена событиями с другими микросервисами.
@@ -132,6 +187,33 @@ REST API для управления пользователями. Прилож�
 
 Kafka используется для асинхронного взаимодействия между сервисами: `user-service` публикует событие, а `notification-service` получает его и отправляет соответствующее email-уведомление.
 
+## Интеграция со Spring Cloud
+
+Приложение получает внешнюю конфигурацию из `config-server` по адресу `http://localhost:8888`. Настройки подключения к PostgreSQL, Kafka и логирование находятся в файле `config-server/config-repo/user-service.yml`. В локальном `application.properties` остаются только имя приложения и импорт конфигурации.
+
+После запуска `user-service` регистрируется в Eureka:
+
+- **Eureka Dashboard:** `http://localhost:8761/`
+- **Config Server:** `http://localhost:8888`
+
+Доступ к REST API возможен через API Gateway:
+
+- **API Gateway:** `http://localhost:8082/api/users`
+
+Примеры запросов через Gateway:
+
+```powershell
+curl.exe http://localhost:8082/api/users
+curl.exe http://localhost:8082/api/users/1
+curl.exe -X POST http://localhost:8082/api/users `
+  -H "Content-Type: application/json" `
+  -d '{"name":"Ivan","email":"ivan@example.com","age":25}'
+curl.exe -X PUT http://localhost:8082/api/users/1 `
+  -H "Content-Type: application/json" `
+  -d '{"name":"Ivan Updated","email":"ivan.updated@example.com","age":26}'
+curl.exe -X DELETE http://localhost:8082/api/users/1
+```
+
 ## Структура проекта
 
 ```text
@@ -139,29 +221,34 @@ user-service/
 ├── src/
 │   ├── main/
 │   │   ├── java/com/example/userservice/
+│   │   │   ├── assembler/
+│   │   │   │   └── UserModelAssembler.java
 │   │   │   ├── controller/
 │   │   │   │   └── UserController.java
 │   │   │   ├── dto/
 │   │   │   │   ├── CreateUserRequest.java
 │   │   │   │   ├── UpdateUserRequest.java
+│   │   │   │   ├── package-info.java
 │   │   │   │   └── UserResponse.java
 │   │   │   ├── entity/
 │   │   │   │   └── User.java
 │   │   │   ├── event/
-│   │   │   │   ├── UserEvent.java
-│   │   │   │   └── UserEventProducer.java
+│   │   │   │   └── UserEvent.java
 │   │   │   ├── exception/
 │   │   │   │   ├── handler/
 │   │   │   │   │   └── GlobalExceptionHandler.java
 │   │   │   │   ├── DatabaseException.java
 │   │   │   │   ├── DuplicateEmailException.java
 │   │   │   │   └── UserNotFoundException.java
+│   │   │   ├── kafka/
+│   │   │   │   └── UserEventProducer.java
 │   │   │   ├── mapper/
 │   │   │   │   └── UserMapper.java
 │   │   │   ├── repository/
 │   │   │   │   └── UserRepository.java
 │   │   │   ├── service/
-│   │   │   │   └── UserService.java
+│   │   │   │   ├── UserService.java
+│   │   │   │   └── UserServiceImpl.java
 │   │   │   └── UserServiceApplication.java
 │   │   └── resources/
 │   │       └── application.properties
@@ -170,7 +257,7 @@ user-service/
 │           ├── controller/
 │           │   └── UserControllerIntegrationTest.java
 │           └── service/
-│               └── UserServiceMockitoTest.java
+│               └── UserServiceImplMockitoTest.java
 ├── docker-compose.yml
 ├── pom.xml
 ├── README.md
@@ -209,7 +296,7 @@ DB_PASSWORD=your_password
 
 Вместо `your_password` необходимо указать собственный пароль.
 
-Приложение получает настройки подключения из переменных окружения через `application.properties`.
+Приложение получает настройки подключения из Config Server (`config-server/config-repo/user-service.yml`), где используются переменные окружения `DB_URL`, `DB_USERNAME` и `DB_PASSWORD`.
 
 Для управления схемой базы данных используется настройка Hibernate `ddl-auto=update`.
 
@@ -241,7 +328,8 @@ spring.kafka.bootstrap-servers=localhost:9092
 2. Проверить наличие базы данных `user_service`.
 3. Настроить переменные окружения.
 4. Запустить Kafka через Docker Compose.
-5. Запустить приложение командой:
+5. Запустить `discovery-server` (порт `8761`) и `config-server` (порт `8888`).
+6. Запустить приложение командой:
 
 В Windows:
 
@@ -252,6 +340,12 @@ spring.kafka.bootstrap-servers=localhost:9092
 Либо запустить класс `UserServiceApplication` через IntelliJ IDEA.
 
 По умолчанию приложение использует порт `8080`.
+
+После запуска Swagger UI доступен по адресу:
+
+`http://localhost:8080/swagger-ui/index.html`
+
+REST API также доступно через API Gateway: `http://localhost:8082/api/users`.
 
 ## Запуск тестов
 
@@ -265,10 +359,10 @@ spring.kafka.bootstrap-servers=localhost:9092
 
 В проекте используются два типа тестов:
 
-- **Unit-тесты** - проверяют бизнес-логику `UserService` с помощью JUnit 5 и Mockito.
+- **Unit-тесты** - проверяют бизнес-логику `UserServiceImpl` с помощью JUnit 5 и Mockito.
 - **Интеграционные тесты** - проверяют REST API и взаимодействие с инфраструктурой с использованием MockMvc и Testcontainers.
 
-Для интеграционных тестов необходим запущенный Docker Desktop.
+Для интеграционных тестов необходим запущенный Docker Desktop. Тестовая конфигурация находится в `src/test/resources/application.properties`: Config Server и Eureka отключены, а PostgreSQL запускается через Testcontainers.
 
 ## Логирование
 
@@ -280,3 +374,6 @@ spring.kafka.bootstrap-servers=localhost:9092
 
 - **user-service** - REST API для управления пользователями и публикации событий в Kafka.
 - **notification-service** - получение событий из Kafka и отправка email-уведомлений через SMTP.
+- **api-gateway** - единая точка входа и маршрутизация запросов к микросервисам.
+- **discovery-server** - Eureka Server для регистрации и обнаружения сервисов.
+- **config-server** - внешняя конфигурация сервисов.
